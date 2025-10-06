@@ -2,9 +2,10 @@ package main
 
 import (
 	"bufio"
+	"errors"
 	"fmt"
 	"os"
-	"pokedexcli/internal/api"
+	"pokedexcli/internal"
 	"strings"
 )
 
@@ -50,12 +51,13 @@ func commandMap(cfg *config) error {
 		url = "https://pokeapi.co/api/v2/location-area/"
 	}
 
-	areas, err := api.GetLocationAreas(url)
+	areas, err := internal.GetLocationAreas(url)
 	if err != nil {
-		return err
+		return errors.New("could not retrieve data from cache")
 	}
 
-	if areas.Next != nil {
+	// this is where the data is saved into the config struct
+	if areas != nil {
 		cfg.Next = *areas.Next
 	} else {
 		cfg.Next = ""
@@ -79,7 +81,7 @@ func commandMapb(cfg *config) error {
 		return nil
 	}
 
-	areas, err := api.GetLocationAreas(cfg.Previous)
+	areas, err := internal.GetLocationAreas(cfg.Previous)
 	if err != nil {
 		return err
 	}
