@@ -10,31 +10,29 @@ import (
 )
 
 // structs
-type cliCommand struct {
-	name        string
-	description string
-	callback    func(*config) error
-}
-
 type config struct {
 	Next     string
 	Previous string
 }
 
+type command struct {
+	name        string
+	description string
+	callback    func(*config, ...string) error
+}
+
 func cleanInput(text string) []string {
-	input := strings.ToLower(text)
-	newInput := strings.Fields(input)
-	return newInput
+	return strings.Fields(strings.ToLower(text))
 }
 
 // command functions
-func commandExit(cfg *config) error {
+func commandExit(cfg *config, args ...string) error {
 	fmt.Println("Closing the Pokedex... Goodbye!")
 	os.Exit(0)
 	return nil
 }
 
-func commandHelp(cfg *config) error {
+func commandHelp(cfg *config, args ...string) error {
 	fmt.Println("Welcome to the Pokedex!")
 	fmt.Println("Usage:")
 	fmt.Println()
@@ -43,7 +41,7 @@ func commandHelp(cfg *config) error {
 	return nil
 }
 
-func commandMap(cfg *config) error {
+func commandMap(cfg *config, args ...string) error {
 	var url string
 	if cfg.Next != "" {
 		url = cfg.Next
@@ -53,7 +51,7 @@ func commandMap(cfg *config) error {
 
 	areas, err := internal.GetLocationAreas(url)
 	if err != nil {
-		return errors.New("could not retrieve data from cache")
+		return fmt.Errorf("could not retrieve location areas: %v", err)
 	}
 
 	// this is where the data is saved into the config struct
@@ -75,7 +73,7 @@ func commandMap(cfg *config) error {
 	return nil
 }
 
-func commandMapb(cfg *config) error {
+func commandMapb(cfg *config, args ...string) error {
 	if cfg.Previous == "" {
 		fmt.Println("you're on the first page")
 		return nil
@@ -83,7 +81,7 @@ func commandMapb(cfg *config) error {
 
 	areas, err := internal.GetLocationAreas(cfg.Previous)
 	if err != nil {
-		return err
+		return fmt.Errorf("could not retrieve location areas: %v", err)
 	}
 
 	if areas.Next != nil {
@@ -104,12 +102,41 @@ func commandMapb(cfg *config) error {
 	return nil
 }
 
+func commandExplore(cfg *config, args ...string) error {
+	if len(args) < 1 {
+		return errors.New("please provide a location to explore (usage: explore <location-name>)")
+	}
+
+	location := args[0]
+	url := "https://pokeapi.co/api/v2/location-area/" + location
+
+	pokemon, err := internal.GetPokemonByLocation(url, location)
+	if err != nil {
+		return fmt.Errorf("could not retrieve pokemon for location %s: %v", location, err)
+	}
+
+	if len(pokemon.PokemonEncounters) == 0 {
+		fmt.Printf("No pokemon found at location: %s\n", location)
+		return nil
+	}
+
+	fmt.Printf("Exploring %s... Found Pokemon:\n", location)
+	for _, encounter := range pokemon.PokemonEncounters {
+		fmt.Printf(" - %s\n", encounter.Pokemon.Name)
+	}
+
+	return nil
+}
+
 func main() {
 	scanner := bufio.NewScanner(os.Stdin)
 
 	cfg := &config{}
-
-	commands := map[string]cliCommand{
+	/*
+	   can I add a generic here to accept a new cli type
+	   that has an additional param that doesnt affect the others
+	*/
+	commands := map[string]command{
 		"exit": {
 			name:        "exit",
 			description: "Exit the Pokedex",
@@ -122,13 +149,18 @@ func main() {
 		},
 		"map": {
 			name:        "map",
-			description: "What are the locations",
+			description: "Display next locations",
 			callback:    commandMap,
 		},
 		"mapb": {
 			name:        "mapb",
-			description: "Previous locations",
+			description: "Display previous locations",
 			callback:    commandMapb,
+		},
+		"explore": {
+			name:        "explore",
+			description: "Explore a location (usage: explore <location-name>)",
+			callback:    commandExplore,
 		},
 	}
 
@@ -141,19 +173,22 @@ func main() {
 		}
 
 		input := scanner.Text()
-		cleanInput := cleanInput(input)
+		words := cleanInput(input)
 
-		if len(cleanInput) > 0 {
-			firstWord := cleanInput[0]
-			fmt.Printf("Your command was: %s\n", firstWord)
+		if len(words) == 0 {
+			continue
 		}
 
-		commandName := cleanInput[0]
+		commandName := words[0]
+		args := []string{}
+		if len(words) > 1 {
+			args = words[1:]
+		}
 
-		if command, exists := commands[commandName]; exists {
-			err := command.callback(cfg)
+		if cmd, exists := commands[commandName]; exists {
+			err := cmd.callback(cfg, args...)
 			if err != nil {
-				fmt.Printf("Error executing command: %v\n", err)
+				fmt.Printf("Error: %v\n", err)
 			}
 		} else {
 			fmt.Printf("Unknown command: %s\n", commandName)
@@ -163,7 +198,5 @@ func main() {
 		if err := scanner.Err(); err != nil {
 			fmt.Fprintln(os.Stderr, "Error reading input:", err)
 		}
-
 	}
-
 }
