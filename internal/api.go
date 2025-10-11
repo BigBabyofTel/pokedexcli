@@ -6,103 +6,124 @@ import (
 	"net/http"
 )
 
-var pokeCache = NewCache()
+const baseURL = "https://pokeapi.co/api/v2"
 
-// get location structs
-type LocationAreasResp struct {
-	Count    int                `json:"count"`
-	Next     *string            `json:"next"`
-	Previous *string            `json:"previous"`
-	Results  []namedAPIResource `json:"results"`
-}
-
-type namedAPIResource struct {
-	Name string `json:"name"`
-	URL  string `json:"url"`
-}
-
-func GetLocationAreas(url string) (*LocationAreasResp, error) {
-
-	if url == "" {
-		url = "https://pokeapi.co/api/v2/location-area/"
+func (c *Client) ListLocations(pageURL *string) (LocationAreasResp, error) {
+	url := baseURL + "/location-area"
+	if pageURL != nil {
+		url = *pageURL
 	}
 
-	// Try to get from cache first
-	if cached, found := pokeCache.Get(url); found {
-		var areas LocationAreasResp
-		if err := json.Unmarshal(cached, &areas); err == nil {
-			return &areas, nil
+	if val, ok := c.cache.Get(url); ok {
+		locationsResp := LocationAreasResp{}
+		err := json.Unmarshal(val, &locationsResp)
+		if err != nil {
+			return LocationAreasResp{}, err
 		}
-		// If unmarshal fails, fall through to fetch
+
+		return locationsResp, nil
 	}
 
-	res, err := http.Get(url)
+	req, err := http.NewRequest("GET", url, nil)
 	if err != nil {
-		return nil, err
+		return LocationAreasResp{}, err
 	}
 
-	defer res.Body.Close()
-
-	body, err := io.ReadAll(res.Body)
+	resp, err := c.httpClient.Do(req)
 	if err != nil {
-		return nil, err
+		return LocationAreasResp{}, err
+	}
+	defer resp.Body.Close()
+
+	dat, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return LocationAreasResp{}, err
 	}
 
-	var areas LocationAreasResp
-	if err := json.Unmarshal(body, &areas); err != nil {
-		return nil, err
+	locationsResp := LocationAreasResp{}
+	err = json.Unmarshal(dat, &locationsResp)
+	if err != nil {
+		return LocationAreasResp{}, err
 	}
 
-	cachedData, err := json.Marshal(areas)
-	if err == nil {
-		pokeCache.Add(url, cachedData)
-	}
-	return &areas, nil
+	c.cache.Add(url, dat)
+	return locationsResp, nil
 }
 
-// getPokemon structs
-type PokemonAtLocation struct {
-	PokemonEncounters []PokemonEncounter `json:"pokemon_encounters"`
-}
+func (c *Client) GetLocation(locationName string) (PokemonAtLocation, error) {
+	url := baseURL + "/location-area/" + locationName
 
-type PokemonEncounter struct {
-	Pokemon namedAPIResource `json:"pokemon"` // Single object, not slice
-}
-
-func GetPokemonByLocation(url, location string) (*PokemonAtLocation, error) {
-	if url == "" {
-		url = "https://pokeapi.co/api/v2/location-area/" + location
-	}
-
-	// Try to get from cache first
-	if cached, found := pokeCache.Get(url); found {
-		var pokemon PokemonAtLocation
-		if err := json.Unmarshal(cached, &pokemon); err == nil {
-			return &pokemon, nil
+	if val, ok := c.cache.Get(url); ok {
+		locationResp := PokemonAtLocation{}
+		err := json.Unmarshal(val, &locationResp)
+		if err != nil {
+			return PokemonAtLocation{}, err
 		}
-		// If unmarshal fails, fall through to fetch
+		return locationResp, nil
 	}
 
-	res, err := http.Get(url)
+	req, err := http.NewRequest("GET", url, nil)
 	if err != nil {
-		return nil, err
+		return PokemonAtLocation{}, err
 	}
 
-	defer res.Body.Close()
-
-	body, err := io.ReadAll(res.Body)
+	resp, err := c.httpClient.Do(req)
 	if err != nil {
-		return nil, err
+		return PokemonAtLocation{}, err
+	}
+	defer resp.Body.Close()
+
+	dat, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return PokemonAtLocation{}, err
 	}
 
-	var pokemon PokemonAtLocation
-	if err := json.Unmarshal(body, &pokemon); err != nil {
-		return nil, err
+	locationResp := PokemonAtLocation{}
+	err = json.Unmarshal(dat, &locationResp)
+	if err != nil {
+		return PokemonAtLocation{}, err
 	}
 
-	cachedData, err := json.Marshal(pokemon)
-	if err == nil {
-		pokeCache.Add(url, cachedData)
+	c.cache.Add(url, dat)
+
+	return locationResp, nil
+}
+
+func (c *Client) GetPokemon(pokemonName string) (Pokemon, error) {
+	url := baseURL + "/pokemon/" + pokemonName
+
+	if val, ok := c.cache.Get(url); ok {
+		pokemonResp := Pokemon{}
+		err := json.Unmarshal(val, &pokemonResp)
+		if err != nil {
+			return Pokemon{}, err
+		}
+		return pokemonResp, nil
 	}
-	return &pokemon, nil
+
+	req, err := http.NewRequest("GET", url, nil)
+	if err != nil {
+		return Pokemon{}, err
+	}
+
+	resp, err := c.httpClient.Do(req)
+	if err != nil {
+		return Pokemon{}, err
+	}
+	defer resp.Body.Close()
+
+	dat, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return Pokemon{}, err
+	}
+
+	pokemonResp := Pokemon{}
+	err = json.Unmarshal(dat, &pokemonResp)
+	if err != nil {
+		return Pokemon{}, err
+	}
+
+	c.cache.Add(url, dat)
+
+	return pokemonResp, nil
 }

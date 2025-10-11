@@ -4,15 +4,19 @@ import (
 	"bufio"
 	"errors"
 	"fmt"
+	"math/rand"
 	"os"
 	"pokedexcli/internal"
 	"strings"
+	"time"
 )
 
 // structs
 type config struct {
-	Next     string
-	Previous string
+	pokeapiClient internal.Client
+	Next          *string
+	Previous      *string
+	Pokedex       map[string]internal.Pokemon
 }
 
 type command struct {
@@ -42,29 +46,13 @@ func commandHelp(cfg *config, args ...string) error {
 }
 
 func commandMap(cfg *config, args ...string) error {
-	var url string
-	if cfg.Next != "" {
-		url = cfg.Next
-	} else {
-		url = "https://pokeapi.co/api/v2/location-area/"
-	}
-
-	areas, err := internal.GetLocationAreas(url)
+	areas, err := cfg.pokeapiClient.ListLocations(cfg.Next)
 	if err != nil {
-		return fmt.Errorf("could not retrieve location areas: %v", err)
+		return err
 	}
 
-	// this is where the data is saved into the config struct
-	if areas != nil {
-		cfg.Next = *areas.Next
-	} else {
-		cfg.Next = ""
-	}
-	if areas.Previous != nil {
-		cfg.Previous = *areas.Previous
-	} else {
-		cfg.Previous = ""
-	}
+	cfg.Next = areas.Next
+	cfg.Previous = areas.Previous
 
 	for _, area := range areas.Results {
 		fmt.Println(area.Name)
@@ -74,26 +62,17 @@ func commandMap(cfg *config, args ...string) error {
 }
 
 func commandMapb(cfg *config, args ...string) error {
-	if cfg.Previous == "" {
-		fmt.Println("you're on the first page")
-		return nil
+	if cfg.Previous == nil {
+		return errors.New("you're on the first page")
 	}
 
-	areas, err := internal.GetLocationAreas(cfg.Previous)
+	areas, err := cfg.pokeapiClient.ListLocations(cfg.Previous)
 	if err != nil {
-		return fmt.Errorf("could not retrieve location areas: %v", err)
+		return err
 	}
 
-	if areas.Next != nil {
-		cfg.Next = *areas.Next
-	} else {
-		cfg.Next = ""
-	}
-	if areas.Previous != nil {
-		cfg.Previous = *areas.Previous
-	} else {
-		cfg.Previous = ""
-	}
+	cfg.Next = areas.Next
+	cfg.Previous = areas.Previous
 
 	for _, area := range areas.Results {
 		fmt.Println(area.Name)
@@ -108,9 +87,8 @@ func commandExplore(cfg *config, args ...string) error {
 	}
 
 	location := args[0]
-	url := "https://pokeapi.co/api/v2/location-area/" + location
 
-	pokemon, err := internal.GetPokemonByLocation(url, location)
+	pokemon, err := cfg.pokeapiClient.GetLocation(location)
 	if err != nil {
 		return fmt.Errorf("could not retrieve pokemon for location %s: %v", location, err)
 	}
@@ -128,14 +106,40 @@ func commandExplore(cfg *config, args ...string) error {
 	return nil
 }
 
+func commandCatch(cfg *config, args ...string) error {
+	if len(args) != 1 {
+		return errors.New("you must provide a pokemon name")
+	}
+
+	name := args[0]
+
+	pokemon, err := cfg.pokeapiClient.GetPokemon(name)
+	if err != nil {
+		return err
+	}
+	experience := pokemon.BaseExperience
+	res := rand.Intn(experience + 1)
+
+	fmt.Printf("Throwing a Pokeball at %s...\n", pokemon.Name)
+	if res > 50 {
+		fmt.Printf("%s escaped!\n", pokemon.Name)
+		return nil
+	}
+
+	fmt.Printf("%s was caught!\n", pokemon.Name)
+
+	cfg.Pokedex[pokemon.Name] = pokemon
+	return nil
+}
+
 func main() {
 	scanner := bufio.NewScanner(os.Stdin)
+	pokeClient := internal.NewClient(5*time.Second, 5*time.Minute)
+	cfg := &config{
+		Pokedex:       map[string]internal.Pokemon{},
+		pokeapiClient: pokeClient,
+	}
 
-	cfg := &config{}
-	/*
-	   can I add a generic here to accept a new cli type
-	   that has an additional param that doesnt affect the others
-	*/
 	commands := map[string]command{
 		"exit": {
 			name:        "exit",
@@ -161,6 +165,11 @@ func main() {
 			name:        "explore",
 			description: "Explore a location (usage: explore <location-name>)",
 			callback:    commandExplore,
+		},
+		"catch": {
+			name:        "catch",
+			description: "Catch pokemon (usage: catch <pokemon-name>)",
+			callback:    commandCatch,
 		},
 	}
 
