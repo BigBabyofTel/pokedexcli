@@ -132,6 +132,47 @@ func commandCatch(cfg *config, args ...string) error {
 	return nil
 }
 
+func commandInspect(cfg *config, args ...string) error {
+	if len(args) != 1 {
+		return errors.New("you must provide a pokemon name")
+	}
+
+	name := args[0]
+	pokemon := cfg.Pokedex[name]
+	pkmnTypes := cfg.Pokedex[name].Types
+
+	if pokemon.Name != name {
+		fmt.Println("you have not caught that pokemon")
+	} else {
+		fmt.Printf("Name: %s \n", pokemon.Name)
+		fmt.Printf("Height: %d \n", pokemon.Height)
+		fmt.Printf("Weight: %d \n", pokemon.Weight)
+		fmt.Println("Stats: ")
+		for _, stat := range pokemon.Stats {
+			fmt.Printf("  -%s : %d \n", stat.Stat.Name, stat.BaseStat)
+		}
+		fmt.Println("Types:")
+		for _, pkmnType := range pkmnTypes {
+			fmt.Println("  -" + pkmnType.Type.Name)
+		}
+	}
+
+	return nil
+}
+
+func commandPokedex(cfg *config, args ...string) error {
+	if cfg.Pokedex == nil {
+		return errors.New("there are no pokemon in the pokedex")
+	}
+
+	pokemon := cfg.Pokedex
+
+	for _, v := range pokemon {
+		fmt.Print("  - " + v.Name + "\n")
+	}
+	return nil
+}
+
 func main() {
 	scanner := bufio.NewScanner(os.Stdin)
 	pokeClient := internal.NewClient(5*time.Second, 5*time.Minute)
@@ -170,6 +211,16 @@ func main() {
 			name:        "catch",
 			description: "Catch pokemon (usage: catch <pokemon-name>)",
 			callback:    commandCatch,
+		},
+		"inspect": {
+			name:        "inspect",
+			description: "Inspect pokemon that have been caught (usage: inspect <pokemon-name>)",
+			callback:    commandInspect,
+		},
+		"pokedex": {
+			name:        "pokedex",
+			description: "Check the pokemon you have caught",
+			callback:    commandPokedex,
 		},
 	}
 
