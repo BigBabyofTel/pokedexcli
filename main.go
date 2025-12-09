@@ -30,13 +30,13 @@ func cleanInput(text string) []string {
 }
 
 // command functions
-func commandExit(cfg *config, args ...string) error {
+func commandExit(_ *config, _ ...string) error {
 	fmt.Println("Closing the Pokedex... Goodbye!")
 	os.Exit(0)
 	return nil
 }
 
-func commandHelp(cfg *config, args ...string) error {
+func commandHelp(_ *config, _ ...string) error {
 	fmt.Println("Welcome to the Pokedex!")
 	fmt.Println("Usage:")
 	fmt.Println()
@@ -45,7 +45,7 @@ func commandHelp(cfg *config, args ...string) error {
 	return nil
 }
 
-func commandMap(cfg *config, args ...string) error {
+func commandMap(cfg *config, _ ...string) error {
 	areas, err := cfg.pokeapiClient.ListLocations(cfg.Next)
 	if err != nil {
 		return err
@@ -61,7 +61,7 @@ func commandMap(cfg *config, args ...string) error {
 	return nil
 }
 
-func commandMapb(cfg *config, args ...string) error {
+func commandMapb(cfg *config, _ ...string) error {
 	if cfg.Previous == nil {
 		return errors.New("you're on the first page")
 	}
@@ -160,7 +160,7 @@ func commandInspect(cfg *config, args ...string) error {
 	return nil
 }
 
-func commandPokedex(cfg *config, args ...string) error {
+func commandPokedex(cfg *config, _ ...string) error {
 	if cfg.Pokedex == nil {
 		return errors.New("there are no pokemon in the pokedex")
 	}
@@ -240,7 +240,7 @@ func main() {
 		}
 
 		commandName := words[0]
-		args := []string{}
+		var args []string
 		if len(words) > 1 {
 			args = words[1:]
 		}
@@ -256,7 +256,10 @@ func main() {
 		}
 
 		if err := scanner.Err(); err != nil {
-			fmt.Fprintln(os.Stderr, "Error reading input:", err)
+			_, err := fmt.Fprintln(os.Stderr, "Error reading input:", err)
+			if err != nil {
+				return
+			}
 		}
 	}
 }
