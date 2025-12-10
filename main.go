@@ -42,6 +42,11 @@ func commandHelp(_ *config, _ ...string) error {
 	fmt.Println()
 	fmt.Println("help: Displays a help message")
 	fmt.Println("exit: Exit the Pokedex")
+	fmt.Println("map: Display locations")
+	fmt.Println("mapb: Display previous locations")
+	fmt.Println("explore <location>: Explore a location")
+	fmt.Println("catch <pokemon>: Catch a pokemon")
+	fmt.Println("inspect <pokemon>: Inspect a caught pokemon")
 	return nil
 }
 
