@@ -47,6 +47,7 @@ func commandHelp(_ *config, _ ...string) error {
 	fmt.Println("explore <location>: Explore a location")
 	fmt.Println("catch <pokemon>: Catch a pokemon")
 	fmt.Println("inspect <pokemon>: Inspect a caught pokemon")
+	fmt.Println("pokedex: Check caught pokemon")
 	return nil
 }
 
