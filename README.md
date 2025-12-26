@@ -1,4 +1,4 @@
-# CLI pokedex
+# CLI Pokedex
 
 ## How to start the project
 
